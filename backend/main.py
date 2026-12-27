@@ -155,9 +155,7 @@ async def create_run(body: RunIn, request: Request):
     if body.system_prompt:
         suite = {**suite, "system_prompt": body.system_prompt}
     if body.sync:
-        run = await runner.run_sync(suite, models)
-        await storage.save_run(run)
-        return run
+        return await runner.run_sync(suite, models)
     return {"run_id": runner.start_run(suite, models)}
 
 
