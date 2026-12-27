@@ -152,7 +152,13 @@ def main():
 
     if args.json:
         print(json.dumps(run, indent=2))
-    else:
+    if run.get("status") == "error":
+        if not args.json:
+            detail = run.get("error") or "the server did not provide a reason"
+            print(f"{ERR_RED}benchmark failed{ERR_END}: {detail}", file=sys.stderr)
+        sys.exit(1)
+
+    if not args.json:
         if run.get("mock"):
             print(f"{YELLOW}MOCK MODE: no OPENROUTER_API_KEY on the server, results are canned.{END}")
         width = max(len(r["category"]) for r in run["results"]) + 2
