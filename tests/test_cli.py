@@ -1,7 +1,12 @@
+import json
 import os
 import pathlib
 import subprocess
 import sys
+
+import pytest
+
+from cli import agentbench
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -21,3 +26,47 @@ def test_cli_reports_unreachable_server():
                         "--models", "auto"], cwd=ROOT, env=env, capture_output=True, text=True,
                        timeout=60)
     assert p.returncode != 0 and "cannot reach AgentBench" in p.stderr
+
+
+@pytest.mark.parametrize("json_mode", [False, True])
+@pytest.mark.parametrize("passed", [None, True, False])
+def test_cli_run_output_and_exit_status(monkeypatch, capsys, json_mode, passed):
+    model = "test/model"
+    run = {"status": "error", "models": [model], "results": [], "summary": None,
+           "error": "synthetic benchmark failure"}
+    if passed is not None:
+        run = {
+            "status": "done", "models": [model],
+            "results": [{"model": model, "category": "grounding", "pass": passed,
+                         "status": "done", "latency_ms": 1, "cost_usd": 0, "reason": "fixture"}],
+            "summary": {"recommended": model, "reason": "fixture",
+                        "per_model": [{"model": model, "passed": int(passed), "total": 1}]},
+        }
+
+    class StubApi:
+        label = "stub"
+
+        def __init__(self, base):
+            pass
+
+        def __call__(self, path, payload):
+            assert path == "/api/runs"
+            assert payload == {"suite_id": "synthetic-suite", "models": [model], "sync": True}
+            return run
+
+    args = ["agentbench", "run", "synthetic-suite", "--models", model]
+    monkeypatch.setattr(sys, "argv", args + (["--json"] if json_mode else []))
+    monkeypatch.setattr(agentbench, "HttpApi", StubApi)
+    with pytest.raises(SystemExit) as exc:
+        agentbench.main()
+    output = capsys.readouterr()
+    assert exc.value.code == (0 if passed else 1)
+    if json_mode:
+        assert json.loads(output.out) == run
+    elif passed is None:
+        assert output.out == ""
+        assert "benchmark failed" in output.err
+        assert "synthetic benchmark failure" in output.err
+    else:
+        assert "SHIP ->" in output.out
+        assert ("PASS" if passed else "FAIL") in output.out
