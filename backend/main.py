@@ -54,7 +54,7 @@ SUITES: dict[str, dict] = {}
 
 def _load_builtin_suites():
     for f in sorted((ROOT / "suites").glob("*.yaml")):
-        suite = yaml.safe_load(f.read_text())
+        suite = yaml.safe_load(f.read_text(encoding="utf-8"))
         suite_id = f.stem
         SUITES[suite_id] = {"suite_id": suite_id, **suite}
 

@@ -138,11 +138,18 @@ def main():
     args = ap.parse_args()
 
     _set_palette(args.no_color)
+    path = pathlib.Path(args.suite)
+    yaml_text = None
+    if path.exists():
+        try:
+            yaml_text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            sys.exit(f"{ERR_RED}error{ERR_END}: {path} is not valid UTF-8. Save the YAML file as UTF-8.")
+
     api = LocalApi() if args.local else HttpApi(os.environ.get("AGENTBENCH_URL", DEFAULT_URL))
 
-    path = pathlib.Path(args.suite)
-    if path.exists():
-        suite_id = api("/api/suites", {"yaml_text": path.read_text()})["suite_id"]
+    if yaml_text is not None:
+        suite_id = api("/api/suites", {"yaml_text": yaml_text})["suite_id"]
     else:
         suite_id = args.suite
 
